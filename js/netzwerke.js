@@ -123,8 +123,9 @@ function netzwerkSvg(stufe) {
   return teile.join('');
 }
 
-/** Berechnet für eine Stufe den kürzesten sauberen Weg, den Override-Code
-    und die Fallen (infizierte Wege, die nicht länger sind). */
+/** Berechnet für eine Stufe den kürzesten sauberen Weg, den Override-Code,
+    die Fallen (infizierte Wege mit weniger Verbindungen) und die Umwege
+    (saubere Wege mit mehr Verbindungen). */
 function netzwerkAnalyse(stufe) {
   const n = NETZWERKE[stufe];
   const nachbarn = {};

@@ -799,20 +799,23 @@ const Signal = (function () {
     await anfrage(thema(code), { method: 'POST', body: JSON.stringify(daten) });
   }
 
-  /** Liefert die neuste Nachricht eines Typs (oder null). */
-  async function letzte(code, typ) {
+  /** Liefert alle Nachrichten eines Typs, die älteste zuerst.
+      Der Kanal ist öffentlich: Wer den Beitrittscode kennt, kann ebenfalls
+      senden. Deshalb gilt beim Empfang die älteste gültige Nachricht, damit
+      eine spätere Fälschung das Startsignal der Spielleitung nicht ersetzt. */
+  async function nachrichten(code, typ) {
     const text = await anfrage(thema(code) + '/json?poll=1&since=' + SIGNAL_GUELTIG, { cache: 'no-store' });
-    let treffer = null;
+    const liste = [];
     text.split('\n').forEach(function (zeile) {
       if (!zeile.trim()) return;
       try {
         const ev = JSON.parse(zeile);
         if (ev.event !== 'message' || !ev.message) return;
         const daten = JSON.parse(ev.message);
-        if (daten && daten.typ === typ) treffer = daten;
+        if (daten && daten.typ === typ) liste.push(daten);
       } catch (e) { /* fremde Nachricht: ignorieren */ }
     });
-    return treffer;
+    return liste;
   }
 
   function neuerCode() {
@@ -825,7 +828,7 @@ const Signal = (function () {
 
   function normiere(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 
-  return { sende: sende, letzte: letzte, neuerCode: neuerCode, normiere: normiere };
+  return { sende: sende, nachrichten: nachrichten, neuerCode: neuerCode, normiere: normiere };
 })();
 
 /* ===================================================================
@@ -909,7 +912,9 @@ function ohneZeit(text) {
   return String(text).replace(/\{UM_ZEIT\}/g, '');
 }
 
-/** Liest ?ende=HH:MM und liefert den Zeitpunkt (heute) in ms oder null. */
+/** Liest ?ende=HH:MM und liefert den Zeitpunkt (heute) in ms oder null.
+    Eine Endzeit, die schon vorbei ist (z. B. alter Link aus dem Verlauf),
+    gilt als nicht gesetzt, sonst wäre das Spiel sofort gelöscht. */
 function endeAusUrl() {
   const p = new URLSearchParams(location.search).get('ende');
   if (!p) return null;
@@ -920,7 +925,13 @@ function endeAusUrl() {
   if (h > 23 || min > 59) return null;
   const d = new Date();
   d.setHours(h, min, 0, 0);
+  if (d.getTime() <= Date.now()) return null;
   return { zeit: d.getTime(), text: String(h).padStart(2, '0') + ':' + String(min).padStart(2, '0') };
+}
+
+/** Steht ein ?ende-Parameter im Link, der nicht (mehr) gilt? */
+function endeImLinkUngueltig() {
+  return !!new URLSearchParams(location.search).get('ende') && !endeAusUrl();
 }
 
 /** Hängt den aktuellen ?ende-Parameter an einen Link an. */
@@ -1214,7 +1225,8 @@ function initStartseite() {
 
   $('#ende-info').textContent = ende
     ? 'Countdown synchronisiert: Das Spiel endet um ' + ende.text + ' Uhr.'
-    : 'Nach der Anmeldung wartet ihr auf die Freigabe der Spielleitung. Spielzeit: ' + SPIELDAUER_MINUTEN + ' Minuten.';
+    : (endeImLinkUngueltig() ? 'Die Endzeit in diesem Link ist ungültig oder schon vorbei. ' : '') +
+      'Nach der Anmeldung wartet ihr auf die Freigabe der Spielleitung. Spielzeit: ' + SPIELDAUER_MINUTEN + ' Minuten.';
 
   // Alter Spielstand auf diesem Gerät: weiterspielen oder neu anmelden.
   // Ein neues Spiel braucht keine PIN, nur den neuen Beitrittscode.
@@ -1368,9 +1380,10 @@ function initTerminal() {
     location.replace(mitParameter('index.html'));
     return;
   }
-  // Endzeit aus der URL hat Vorrang (Synchronisation durch die Spielleitung)
+  // Endzeit aus der URL hat Vorrang (Synchronisation über die Uhrzeit).
+  // Nicht bei Anmeldung mit Beitrittscode: Dort gilt die Endzeit des Startsignals.
   const ende = endeAusUrl();
-  if (ende && !stand.override && !stand.wartet && stand.endeAusUrl !== ende.text) {
+  if (ende && !stand.spielcode && !stand.override && !stand.wartet && stand.endeAusUrl !== ende.text) {
     stand.endzeit = ende.zeit;
     stand.endeAusUrl = ende.text;
   }
@@ -1461,10 +1474,10 @@ async function frageStartsignal() {
   Terminal.signalAbfrage = true;
   const status = $('#warten-status');
   try {
-    const start = await Signal.letzte(s.spielcode, 'start');
+    const start = await erstesGueltigesStartsignal(await Signal.nachrichten(s.spielcode, 'start'));
     if (!s.wartet) return;
     const zeit = new Date().toLocaleTimeString('de-CH');
-    if (gueltigesStartsignal(start)) {
+    if (start) {
       starteNachSignal(start.ende, start.stufe, start.p1, start.absturz);
       return;
     }
@@ -1485,6 +1498,35 @@ function gueltigesStartsignal(start) {
   return !p1 || (typeof p1.geheimtext === 'string' && p1.geheimtext.length > 0 && p1.geheimtext.length <= 2000 &&
     typeof p1.hash === 'string' && /^[a-f0-9]{64}$/.test(p1.hash) &&
     Number.isInteger(p1.verschiebung) && p1.verschiebung >= 1 && p1.verschiebung <= 25);
+}
+
+/** Klartext-Muster von Protokoll 1: die Vorlage mit drei Zahlwörtern als Code */
+function p1Muster() {
+  const wort = '(?:' + ZIFFERN_WORTE.join('|') + ')';
+  const vorlage = P1_VORLAGE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp('^' + vorlage.replace('\\{CODE\\}', '(' + wort + '(?: ' + wort + '){2})') + '$');
+}
+
+/** Ein eigener Code im Startsignal muss in sich stimmig sein: Verschiebung
+    passend zur Stufe, Geheimtext aus der Vorlage und Hash zum Code darin. */
+async function p1Passt(start) {
+  const p1 = start && start.p1;
+  if (!p1) return true;
+  const stufe = gueltigeStufe(start.stufe) ? start.stufe : STANDARD_STUFE;
+  if (p1.verschiebung !== p1Verschiebung(stufe)) return false;
+  const m = p1Muster().exec(caesar(p1.geheimtext, -p1.verschiebung));
+  if (!m) return false;
+  const code = m[1].split(' ').map(function (w) { return ZIFFERN_WORTE.indexOf(w); }).join('');
+  if (p1Nachricht(code, p1.verschiebung).geheimtext !== p1.geheimtext) return false;
+  return Krypto.pruefe(code, p1.hash);
+}
+
+/** Älteste gültige Startnachricht einer Liste (oder null). */
+async function erstesGueltigesStartsignal(liste) {
+  for (const n of liste || []) {
+    if (gueltigesStartsignal(n) && await p1Passt(n)) return n;
+  }
+  return null;
 }
 
 /** Startsignal erhalten: Countdown setzen, Aufgaben freischalten. */
@@ -1669,11 +1711,11 @@ function protokollGeloest(p) {
   s.geloest[p] = true;
   s.punkte += PUNKTE_PRO_PROTOKOLL;
   if (p < 3) s.protokollStart[p + 1] = Date.now();
+  s.tippNeu = false;   // vor dem Speichern, sonst blinkt der Help-Desk nach dem Neuladen wieder
   speichere();
   aktualisiereKopf();
   aktualisiereTabs();
   aktualisiereHelpDesk();
-  Terminal.stand.tippNeu = false;
   $('#helpdesk-knopf').classList.remove('blinkt');
 }
 
@@ -2024,7 +2066,7 @@ async function jokerEinloesen() {
   const rest = JOKER_ANZAHL - s.jokerEingeloest;
   const stufe = s.tippStufe[p];
   const ja = await dialog('Joker einlösen?',
-    'Ihr erhaltet Tipp Stufe ' + (s.tippStufe[p] + 1) + ' zu ' + TEXTE.protokolle[p].titel + '. Das kostet ' + JOKER_KOSTEN + ' Punkte. Ihr habt noch ' + rest + (rest === 1 ? ' Joker.' : ' Joker.'),
+    'Ihr erhaltet Tipp Stufe ' + (s.tippStufe[p] + 1) + ' zu ' + TEXTE.protokolle[p].titel + '. Das kostet ' + JOKER_KOSTEN + ' Punkte. Ihr habt noch ' + rest + ' Joker.',
     [{ text: 'Abbrechen', wert: false }, { text: 'Ja, Joker einlösen', wert: true, klasse: 'primaer' }]);
   if (!ja || spielGesperrt()) return;
   if (aktuellesProtokoll() !== p || s.tippStufe[p] !== stufe) {
@@ -2060,7 +2102,8 @@ function initSpielleitung() {
 
   $('#sync-info').textContent = ende
     ? 'Synchronisiert: Countdown bis ' + ende.text + ' Uhr.'
-    : 'Nicht synchronisiert. Startet den Countdown hier oder öffnet die Seite mit ?ende=HH:MM.';
+    : (endeImLinkUngueltig() ? 'Die Endzeit im Link ist ungültig oder schon vorbei. ' : '') +
+      'Nicht synchronisiert. Startet den Countdown hier oder öffnet die Seite mit ?ende=HH:MM.';
 
   // Szenen (Story-Texte)
   $$('[data-szene]').forEach(function (k) {
@@ -2119,6 +2162,7 @@ function initSpielleitung() {
   zeigeP1Einstellung();
   $('#p1-uebernehmen').addEventListener('click', uebernehmeP1);
   $('#p1-standard').addEventListener('click', async function () {
+    if (rundeGesperrt()) return;
     const pin = await fragePin('Standard für Protokoll 1');
     if (pin === null) return;
     if (pin !== SPIELLEITUNG_PIN) { toast('Falsche PIN.', 'warnung'); return; }
@@ -2126,7 +2170,6 @@ function initSpielleitung() {
     speichereJson(SPEICHER_LEITUNG, Leitung.stand);
     $('#p1-code').value = '';
     zeigeP1Einstellung();
-    hinweisNachStart();
   });
   zeigeMaterial();
 
@@ -2159,12 +2202,12 @@ function initSpielleitung() {
   p1AnStufeAnpassen();
   zeigeP1Einstellung();
   wahl.addEventListener('change', function () {
+    if (rundeGesperrt()) { wahl.value = Leitung.stand.stufe; return; }
     zeigeStufen();
     Leitung.stand.stufe = wahl.value;
     p1AnStufeAnpassen();
     zeigeP1Einstellung();
     speichereJson(SPEICHER_LEITUNG, Leitung.stand);
-    hinweisNachStart();
     aktualisiereLinks();
     zeigeMaterial();
   });
@@ -2319,12 +2362,19 @@ function tickLeitung() {
   setzeText($('#gross-label'), !s.endzeit ? 'BEREIT' : (s.gestoppt !== null && s.gestoppt !== undefined ? 'GESTOPPT' : (rest <= 0 ? 'SYSTEM GELÖSCHT' : 'BIS ZUR LÖSCHUNG')));
 }
 
-function hinweisNachStart() {
-  if (Leitung.stand.freigegeben) toast('Gilt nur für Geräte, die noch nicht gestartet sind. Startsignal erneut senden.', 'info');
+/* Während einer Runde bleiben Stufe und Code für Protokoll 1 fest. Die
+   Tablets übernehmen das erste Startsignal; ein geändertes zweites Signal
+   würde nicht mehr ankommen, und Lösungen und Druckmaterial passten nicht
+   mehr zu den Geräten der Teams. */
+function rundeGesperrt() {
+  if (!Leitung.stand.freigegeben) return false;
+  toast('Das Spiel läuft bereits. Stufe und Code gelten ab der nächsten Runde: zuerst «Spiel zurücksetzen (PIN)».', 'info');
+  return true;
 }
 
 /** Übernimmt einen eigenen Code für Protokoll 1 (nur mit PIN). */
 async function uebernehmeP1() {
+  if (rundeGesperrt()) return;
   const code = $('#p1-code').value.trim();
   const v = p1Verschiebung(Leitung.stand.stufe || STANDARD_STUFE);
   if (!/^\d{3}$/.test(code)) { toast('Bitte einen dreistelligen Code eingeben.', 'warnung'); return; }
@@ -2337,7 +2387,6 @@ async function uebernehmeP1() {
   $('#p1-code').value = '';
   zeigeP1Einstellung();
   toast('Protokoll 1 eingestellt.', 'info');
-  hinweisNachStart();
 }
 
 /* Eigener Code: Verschiebung und Geheimtext an die gewählte Stufe anpassen */
@@ -2370,24 +2419,8 @@ function zeigeP1Einstellung() {
   box.hidden = false;
 }
 
-/* Material: PDF-Teamsets anzeigen, sobald sie im Ordner material/ liegen */
+/* Material: Links zu den Druckblättern auf die gewählte Stufe setzen */
 function zeigeMaterial() {
-  $$('[data-material]').forEach(function (zeile) {
-    const stufe = zeile.dataset.material;
-    const datei = 'material/Systemabsturz_Teamset_' + stufe + '.pdf';
-    const zelle = $('.pdf-zelle', zeile);
-    // PDF nur anzeigen, wenn die Datei im Ordner material/ liegt
-    zelle.textContent = '';
-    fetch(datei, { method: 'HEAD', cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) return;
-      zelle.innerHTML = '· ';
-      const a = erstelle('a', '', 'PDF');
-      a.href = datei;
-      a.setAttribute('download', '');
-      zelle.appendChild(a);
-    }).catch(function () { /* offline */ });
-    zeile.classList.toggle('gewaehlt', (Leitung.stand.stufe || STANDARD_STUFE) === stufe.toLowerCase());
-  });
   const link = $('#link-netzwerk');
   if (link) link.href = 'druck/protokoll3.html?stufe=' + (Leitung.stand.stufe || STANDARD_STUFE);
   const link2 = $('#link-protokoll2');
@@ -2502,11 +2535,31 @@ async function sendeStartsignal() {
     // eigener Code für Protokoll 1: nur Geheimtext und Hash, nie der Code
     if (s.p1) nachricht.p1 = { geheimtext: s.p1.geheimtext, hash: s.p1.hash, verschiebung: s.p1.verschiebung };
     await Signal.sende(s.spielcode, nachricht);
+    if (await fremdesStartsignal(s)) {
+      setzeStatus('Achtung: Vor eurem Startsignal ist ein fremdes eingegangen (der Kanal ist öffentlich, jemand kennt den Beitrittscode). Die Geräte der Teams haben vielleicht eine falsche Endzeit, Stufe oder Nachricht. Für eine saubere Runde «Spiel zurücksetzen (PIN)» und mit dem neuen Code nochmals starten.', 'fehler');
+      toast('Fremdes Startsignal entdeckt.', 'warnung');
+      return;
+    }
     setzeStatus('Aufgaben freigegeben um ' + new Date().toLocaleTimeString('de-CH') + '. Die Geräte der Teams starten innerhalb weniger Sekunden.', 'ok');
     toast('Startsignal gesendet.', 'info');
   } catch (e) {
     setzeStatus('Startsignal konnte nicht gesendet werden (Internet?). Erneut versuchen oder die Geräte manuell starten: auf dem Gerät des Teams «Spielleitung: manuell starten» und PIN.', 'fehler');
     toast('Startsignal nicht gesendet.', 'warnung');
+  }
+}
+
+/** Prüft nach dem Senden, ob die Tablets wirklich das eigene Signal übernehmen:
+    Sie nehmen die älteste gültige Nachricht. Stammt diese nicht von hier
+    (andere Endzeit, Stufe oder anderer Code), war jemand schneller. */
+async function fremdesStartsignal(s) {
+  try {
+    const erste = await erstesGueltigesStartsignal(await Signal.nachrichten(s.spielcode, 'start'));
+    if (!erste) return false;   // Nachricht noch nicht abrufbar: nichts zu melden
+    const eigenerHash = s.p1 ? s.p1.hash : null;
+    return erste.ende !== s.endzeit || erste.stufe !== (s.stufe || STANDARD_STUFE) ||
+      (erste.p1 ? erste.p1.hash : null) !== eigenerHash;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -2669,14 +2722,36 @@ async function erzeugeKonfiguration() {
     fallenStufen[st] = a.fallen;
     umwegeStufen[st] = a.umwege;
   });
-  const verschiebung = parseInt(w('verschiebung') || P1_VERSCHIEBUNG, 10);
-  if (!/^\d{3}$/.test(w('p1')) || !(verschiebung >= 1 && verschiebung <= 25)) {
-    toast('Code Protokoll 1 muss dreistellig sein, Verschiebung zwischen 1 und 25.', 'warnung');
+  if (!/^\d{3}$/.test(w('p1'))) {
+    toast('Code Protokoll 1 muss dreistellig sein.', 'warnung');
     return;
   }
   if (!/^\d{2}$/.test(w('bonus')) || !/^\d{3}$/.test(w('p3')) || !/^\d,\d,\d$/.test(sig)) {
     toast('Bonusantwort: 2 Ziffern; Override: 3 Ziffern; Signaturen: 3 einzelne Ziffern mit Komma.', 'warnung');
     return;
+  }
+  // Override-Code und Signaturen ergeben sich aus Netzwerkplänen und Labyrinthen.
+  // Passen sie nicht dazu, wäre das Spiel nicht lösbar.
+  const probleme = [];
+  Object.keys(NETZWERKE).forEach(function (st) {
+    const code = netzwerkAnalyse(st).code;
+    if (code !== w('p3')) probleme.push('Protokoll 3, Stufe ' + STUFEN[st].name + ': Der Netzwerkplan ergibt den Override-Code ' + code + ' (js/netzwerke.js).');
+  });
+  Object.keys(STUFEN).forEach(function (st) {
+    if (signaturenKuerzesterWeg(st).indexOf(sig) < 0) probleme.push('Protokoll 2, Stufe ' + STUFEN[st].name + ': Auf keinem kürzesten Weg liegen die Signaturen ' + sig.split(',').join(', ') + ' (js/maze.js).');
+  });
+  if (probleme.length) {
+    const inhalt = erstelle('div');
+    inhalt.appendChild(erstelle('p', '', 'Diese Codes passen nicht zum Spiel. So erzeugt, wäre es nicht lösbar:'));
+    const liste = erstelle('ul');
+    probleme.forEach(function (t) { liste.appendChild(erstelle('li', '', t)); });
+    inhalt.appendChild(liste);
+    inhalt.appendChild(erstelle('p', 'klein', 'Zuerst Netzwerkpläne oder Labyrinthe anpassen. Neue Signaturen auch in den Texten nachführen, die 3, 8, 5 nennen (js/app.js, Erfolgsmeldung Protokoll 2, und druck/leitfaden.js).'));
+    const trotzdem = await dialog('Codes passen nicht', inhalt, [
+      { text: 'Abbrechen', wert: false, klasse: 'primaer' },
+      { text: 'Trotzdem erzeugen', wert: true, klasse: 'gefahr' }
+    ], { warnung: true });
+    if (!trotzdem) return;
   }
   const loesungen = {
     p1: w('p1'), p1info: w('p1info'), bonus: w('bonus'),
@@ -2712,8 +2787,8 @@ async function erzeugeKonfiguration() {
   zeilen.push('  }');
   zeilen.push('};');
   zeilen.push('');
-  zeilen.push('const P1_VERSCHIEBUNG = ' + verschiebung + ';');
-  zeilen.push("const P1_GEHEIMTEXT = '" + p1Nachricht(w('p1'), verschiebung).geheimtext + "';");
+  // Gespeichert mit P1_VERSCHIEBUNG; im Spiel wird er auf die Verschiebung der Stufe umgeschlüsselt
+  zeilen.push("const P1_GEHEIMTEXT = '" + p1Nachricht(w('p1'), P1_VERSCHIEBUNG).geheimtext + "';");
   zeilen.push('');
   zeilen.push("const LOESUNGEN_VERSCHLUESSELT = '" + await Krypto.verschluessle(JSON.stringify(loesungen), neuePin) + "';");
   $('#generator-ausgabe').value = zeilen.join('\n');

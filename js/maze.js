@@ -108,6 +108,42 @@ const STUFEN = {
 /* Stufe, wenn die Spielleitung nichts anderes wählt */
 const STANDARD_STUFE = 'mittel';
 
+/** Signaturen auf den kürzesten Wegen von S nach Z (ohne Mauern und rote
+    Felder), je Weg als Text wie «3,8,5». Die Energie einer Stufe entspricht
+    genau dieser Weglänge, darum muss der richtige Weg einer davon sein.
+    Gebraucht vom Generator der Spielleitung und von den Tests. */
+function signaturenKuerzesterWeg(name) {
+  const st = STUFEN[name];
+  const lab = st.labyrinth;
+  const offen = function (z, s) { return z >= 0 && s >= 0 && z < lab.length && s < lab[z].length && lab[z][s] !== '#' && lab[z][s] !== 'X'; };
+  let start = null;
+  lab.forEach(function (zeile, z) { const s = zeile.indexOf('S'); if (s >= 0) start = [z, s]; });
+  const abstand = {};
+  abstand[start] = 0;
+  const schlange = [start];
+  let ziel = null;
+  while (schlange.length) {
+    const [z, s] = schlange.shift();
+    if (lab[z][s] === 'Z') { ziel = [z, s]; break; }
+    [[-1, 0], [0, 1], [1, 0], [0, -1]].forEach(function (d) {
+      const n = [z + d[0], s + d[1]];
+      if (offen(n[0], n[1]) && abstand[n] === undefined) { abstand[n] = abstand[[z, s]] + 1; schlange.push(n); }
+    });
+  }
+  if (!ziel) return [];
+  const ergebnisse = new Set();
+  (function suche(z, s, zahlen) {
+    const zahl = st.signaturen[z + ',' + s];
+    const neu = zahl === undefined ? zahlen : zahlen.concat(zahl);
+    if (z === ziel[0] && s === ziel[1]) { ergebnisse.add(neu.join(',')); return; }
+    [[-1, 0], [0, 1], [1, 0], [0, -1]].forEach(function (d) {
+      const n = [z + d[0], s + d[1]];
+      if (offen(n[0], n[1]) && abstand[n] === abstand[[z, s]] + 1 && abstand[n] <= abstand[ziel]) suche(n[0], n[1], neu);
+    });
+  })(start[0], start[1], []);
+  return Array.from(ergebnisse);
+}
+
 /* ------------------------------ LOGIK ------------------------------- */
 
 const Maze = (function () {

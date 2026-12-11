@@ -120,3 +120,17 @@ test('Spielende erkennt beendete, abgelaufene und alte wartende Spiele', () => {
   assert.equal(f({ team: 'A', wartet: true, endzeit: null, startzeit: jetzt - 60000 }), false);
   assert.equal(f({ team: 'A', wartet: true, endzeit: null, startzeit: jetzt - 7 * 3600000 }), true);
 });
+
+test('Technikcheck findet Blockly im Offline-Speicher, auch wenn das Netz fehlt', async () => {
+  const c = app();
+  lade(c, 'js/technikcheck.js');
+  c.umgebung = {
+    fetch: async () => { throw new Error('offline'); },
+    caches: { match: async url => (/blockly_compressed\.js$/.test(url) ? { ok: true } : undefined) },
+    localStorage: { setItem() {}, getItem() { return null; }, removeItem() {} },
+    navigator: {}, location: { protocol: 'https:' }
+  };
+  const nach = Object.fromEntries((await c.run('Technikcheck.pruefe({ umgebung: umgebung })')).map(e => [e.id, e]));
+  assert.equal(nach.blockly.ok, true);
+  assert.equal(nach.blockly.text, 'im Offline-Speicher');
+});

@@ -57,7 +57,7 @@ var Druck = (function () {
         '<tr><td>3  Netzwerke</td><td>Findet auf dem Netzwerkplan den Weg mit den wenigsten Verbindungen ohne infizierte Server. Die Summe der Kennzahlen ist der Override-Code.</td><td>Papier</td></tr></table>' +
         '<h2>Regeln</h2><ul>' +
         '<li>Löst die Protokolle der Reihe nach. Jedes gelöste Protokoll schaltet das nächste frei.</li>' +
-        '<li><strong>Help-Desk:</strong> Im Terminal gibt es Tipps. Jedes Team hat ' + JOKER_ANZAHL + ' Joker, jeder Joker kostet ' + JOKER_KOSTEN + ' Punkte. Kommt ihr 5 Minuten nicht weiter, gibt es einen Tipp gratis.</li>' +
+        '<li><strong>Help-Desk:</strong> Im Terminal gibt es Tipps. Jedes Team hat ' + JOKER_ANZAHL + ' Joker, jeder Joker kostet ' + JOKER_KOSTEN + ' Punkte. Kommt ihr ' + GRATIS_TIPP_MINUTEN + ' Minuten nicht weiter, gibt es einen Tipp gratis.</li>' +
         '<li><strong>Punkte:</strong> Start mit ' + START_PUNKTE + ' Punkten, plus ' + PUNKTE_PRO_PROTOKOLL + ' pro Protokoll, Bonusfragen nach Protokoll 1 und 2, Bonus für wenige Blöcke in Protokoll 2 und für jede übrige Minute beim Override.</li>' +
         '<li>Bei 00:00 ist alles verloren. Teilt die Arbeit auf und sprecht euch ab!</li></ul>' +
         '<h2>Notizen</h2>' + linien(4)
@@ -102,7 +102,7 @@ var Druck = (function () {
         '<p class="feldname" style="margin-top: 7mm"><strong>Verschiebung:</strong> <span style="font-weight: 400">Aus dem Buchstaben ____ wird ____, also um ____ Stellen.</span></p>' +
         '<p class="feldname">Entschlüsselte Nachricht (Klartext):</p>' + linien(4) +
         kaestchen('Code für das Terminal:', 3) +
-        '<div class="kasten"><p><strong>Bonusfrage im Terminal</strong> (ein Versuch, plus 10 Punkte)<br><span style="font-size: 9.5pt">Ihr könnt die innere Scheibe in 26 verschiedene Stellungen drehen. Bei wie vielen dieser Stellungen wird die Nachricht wirklich verändert, sodass der Geheimtext anders aussieht als der Klartext? Überlegt hier, bevor ihr antwortet:</span></p>' + linien(2) + '</div>'
+        '<div class="kasten"><p><strong>Bonusfrage im Terminal</strong> (ein Versuch, plus ' + BONUS_PUNKTE + ' Punkte)<br><span style="font-size: 9.5pt">' + esc(TEXTE.bonusFrage) + ' Überlegt hier, bevor ihr antwortet:</span></p>' + linien(2) + '</div>'
     }, st);
     var s2 = seite({
       ober: 'SICHERHEITSPROTOKOLL 1  ·  BASTELVORLAGE 1 VON 2', titel: 'Chiffrierscheibe: grosse Scheibe', teil: 'Protokoll 1',
@@ -214,7 +214,8 @@ var Druck = (function () {
     return teile.map(function (t) { return TEILE[t](st, opt); }).join('');
   }
 
-  /** Eigenständige HTML-Datei: Stil (Inhalt von druck.css) eingebettet, ohne Skripte */
+  /** Eigenständige HTML-Datei: Stil (Inhalt von druck.css) eingebettet, ohne Skriptdateien
+      (einzig der Knopf «Drucken» ruft window.print() auf) */
   function eigenstaendig(titel, css) {
     return '<!DOCTYPE html>\n<html lang="de-CH">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
       '<title>' + esc(titel) + '</title>\n<style>\n' + css + '</style>\n</head>\n<body>\n' +
