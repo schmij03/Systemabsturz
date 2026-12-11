@@ -9,13 +9,21 @@
 
 /* ---------------------------- KONSTANTEN ---------------------------- */
 
-/* Blockly wird zuerst lokal aus /lib geladen (offline), sonst vom CDN. */
+/* Blockly wird zuerst lokal aus /lib geladen (offline), sonst vom CDN.
+   Für das CDN prüft der Browser die Dateien mit Subresource Integrity:
+   Weicht der Inhalt ab, wird er nicht ausgeführt. Die Hashes gehören zu
+   den Originaldateien des npm-Pakets blockly@13.3.0 (die lokale de.js ist
+   auf «ss» angepasst und hat darum einen anderen Inhalt). Bei einer neuen
+   Version die Hashes neu berechnen:
+   openssl dgst -sha384 -binary DATEI | openssl base64 -A */
 const BLOCKLY_VERSION = '13.3.0';
 const BLOCKLY_QUELLEN = [
   { kern: 'lib/blockly/blockly_compressed.js', sprache: 'lib/blockly/msg/de.js', medien: 'lib/blockly/media/' },
   {
     kern: 'https://unpkg.com/blockly@' + BLOCKLY_VERSION + '/blockly_compressed.js',
+    kernIntegritaet: 'sha384-SgkqBMZ4iNwgeoGJxSQlZI+ZHyufRuhA5vy7i+KHevkzshKrqjmtbrO4EnHZMnu9',
     sprache: 'https://unpkg.com/blockly@' + BLOCKLY_VERSION + '/msg/de.js',
+    spracheIntegritaet: 'sha384-JbzdfN9tWxR3lNqWb8MvI6hgfMa/qw6unhwpQJf8ErzyVEhim47sa/QHi5LMzjIG',
     medien: 'https://unpkg.com/blockly@' + BLOCKLY_VERSION + '/media/'
   }
 ];
@@ -57,9 +65,13 @@ const Algorithmen = (function () {
 
   /* ------------------------ Blockly laden ------------------------- */
 
-  function ladeSkript(src) {
+  function ladeSkript(src, integritaet) {
     return new Promise(function (ok, fehler) {
       const s = document.createElement('script');
+      if (integritaet) {
+        s.integrity = integritaet;
+        s.crossOrigin = 'anonymous';
+      }
       s.src = src;
       s.onload = ok;
       s.onerror = fehler;
@@ -79,8 +91,8 @@ const Algorithmen = (function () {
     if (window.Blockly && window.Blockly.inject) return BLOCKLY_QUELLEN[0].medien;
     for (const q of BLOCKLY_QUELLEN) {
       try {
-        await ladeSkript(q.kern);
-        await ladeSkript(q.sprache);
+        await ladeSkript(q.kern, q.kernIntegritaet);
+        await ladeSkript(q.sprache, q.spracheIntegritaet);
         if (window.Blockly && window.Blockly.inject) return q.medien;
       } catch (e) { /* nächste Quelle versuchen */ }
     }

@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Öffnet druck/teamset.html für jede Stufe im Browser (Playwright,
    Chromium) und speichert das fertige Dossier mit eingebettetem Stil
-   und ohne Skripte als material/Systemabsturz_Teamset_<Stufe>.html.
+   und ohne Skriptdateien als material/Systemabsturz_Teamset_<Stufe>.html.
    Nach Änderungen an druck/seiten.js, js/maze.js oder js/netzwerke.js
    neu ausführen: node werkzeuge/teamsets_erzeugen.js
    Lizenz: CC BY-SA 4.0, Christof Heiss, Jan Schmid, PH Luzern 2026

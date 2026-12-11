@@ -107,6 +107,13 @@ const Technikcheck = (function () {
       hinweis: 'Ohne Blockly funktioniert Protokoll 2 nicht. Seite mit Internet neu laden.',
       pruefe: async function (w) {
         if (w.Blockly) return 'geladen';
+        // Offline-Speicher zuerst: Der Service Worker beantwortet nur GET-Anfragen,
+        // eine HEAD-Anfrage ginge ohne WLAN ins Leere, obwohl Blockly gespeichert ist.
+        if (w.caches && w.caches.match) {
+          try {
+            if (await mitTimeout(w.caches.match('lib/blockly/blockly_compressed.js'), 2000, w)) return 'im Offline-Speicher';
+          } catch (e) { /* weiter mit der Netzabfrage */ }
+        }
         await holen(w, 'lib/blockly/blockly_compressed.js', { method: 'HEAD' }, TIMEOUT_MS);
         return 'ladbar';
       }

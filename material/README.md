@@ -1,6 +1,6 @@
 # Material für die Spielleitung
 
-Hier liegen die Teamsets pro Schwierigkeitsstufe als eigenständige HTML-Dateien (Stil eingebettet, ohne Skripte, funktionieren auch offline). Auf der Spielleitung öffnet die Kachel «Gesamtes Dossier» dasselbe Dossier mit Stufenwahl und dem Knopf «Als HTML herunterladen».
+Hier liegen die Teamsets pro Schwierigkeitsstufe als eigenständige HTML-Dateien (Stil eingebettet, ohne Skriptdateien, funktionieren auch offline). Auf der Spielleitung öffnet die Kachel «Gesamtes Dossier» dasselbe Dossier mit Stufenwahl und dem Knopf «Als HTML herunterladen».
 
 | Datei | Inhalt (7 Seiten) |
 |---|---|
@@ -17,5 +17,3 @@ node werkzeuge/teamsets_erzeugen.js
 ```
 
 Das Teamset im Browser (`druck/teamset.html?stufe=leicht`) passt sich zusätzlich an die Einstellungen der Spielleitung an und hat einen Knopf «Als HTML herunterladen».
-
-**PDF (optional):** Legt ihr `Systemabsturz_Teamset_Leicht.pdf` (und Mittel, Schwer) in diesen Ordner, erscheint auf der Spielleitungsseite automatisch ein PDF-Link.

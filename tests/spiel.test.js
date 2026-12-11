@@ -71,16 +71,16 @@ test('Manipulierte Stufennamen und ungültige/abgelaufene Startsignale werden ve
 test('Paralleles Polling ist begrenzt; manuelles Starten schützt Status vor verspäteter Antwort', async () => {
   const c=app(); c.run("Terminal.stand = neuerSpielstand('T',null,null,'ABCDE')");
   let resolve, calls=0;
-  c.pending=()=>{calls++;return new Promise(r=>resolve=r);}; c.run('Signal.letzte = pending');
+  c.pending=()=>{calls++;return new Promise(r=>resolve=r);}; c.run('Signal.nachrichten = pending');
   const first=c.run('frageStartsignal()'); await c.run('frageStartsignal()'); assert.equal(calls,1);
   c.run('Terminal.stand.wartet = false'); c.el('#warten-status').textContent='AUFGABEN EMPFANGEN';
-  resolve(null); await first;
+  resolve([]); await first;
   assert.equal(c.el('#warten-status').textContent,'AUFGABEN EMPFANGEN'); assert.equal(c.run('Terminal.signalAbfrage'),false);
 });
 
 test('Startsignal-Anfrage hat Timeout und räumt Timer auf', async () => {
   const c=app(); c.fetch=(_,o)=>new Promise((_,reject)=>o.signal.addEventListener('abort',()=>reject(new Error('abgebrochen'))));
-  const pending=c.run("Signal.letzte('ABCDE','start')"); const check=assert.rejects(pending,/abgebrochen/);
+  const pending=c.run("Signal.nachrichten('ABCDE','start')"); const check=assert.rejects(pending,/abgebrochen/);
   for (const t of c.timers.values()) if (t.ms===8000) t.fn();
   await check; assert.equal(c.timers.size,0);
 });
@@ -228,3 +228,58 @@ test('Falsche oder fehlende Signaturen werden verständlich gemeldet', async () 
   assert.match(wenig.text,/nur 1 Signatur eingesammelt \(3\)/);
   assert.equal(c.run('Terminal.stand.geloest[2]'),false);
 });
+
+test('Endzeit im Link, die schon vorbei ist, gilt als nicht gesetzt', () => {
+  const c=app(); const vorbei=new Date(Date.now()-3600000), spaeter=new Date(Date.now()+3600000);
+  const hhmm=d=>String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  // Nur prüfen, wenn beide Zeiten am selben Tag liegen (nicht kurz vor oder nach Mitternacht)
+  if (vorbei.getDate()!==new Date().getDate() || spaeter.getDate()!==new Date().getDate()) return;
+  c.location.search='?ende='+hhmm(vorbei); assert.equal(c.run('endeAusUrl()'),null); assert.equal(c.run('endeImLinkUngueltig()'),true);
+  c.location.search='?ende='+hhmm(spaeter); assert.equal(c.run('endeAusUrl().text'),hhmm(spaeter)); assert.equal(c.run('endeImLinkUngueltig()'),false);
+  c.location.search=''; assert.equal(c.run('endeImLinkUngueltig()'),false);
+});
+
+test('Eigener Code im Startsignal muss zu Geheimtext, Verschiebung und Stufe passen', async () => {
+  const c=app();
+  const p1=async (code,v)=>({geheimtext:c.run(`p1Nachricht('${code}',${v}).geheimtext`),hash:await c.run(`Krypto.hashCode('${code}')`),verschiebung:v});
+  const pruefe=async start=>{ c.start=start; return c.run('p1Passt(start)'); };
+  const ende=Date.now()+600000;
+  assert.equal(await pruefe({typ:'start',ende,stufe:'leicht'}),true);
+  assert.equal(await pruefe({typ:'start',ende,stufe:'leicht',p1:await p1('418',4)}),true);
+  assert.equal(await pruefe({typ:'start',ende,stufe:'mittel',p1:await p1('418',4)}),false);           // Verschiebung passt nicht zur Stufe
+  assert.equal(await pruefe({typ:'start',ende,stufe:'leicht',p1:{...await p1('418',4),hash:await c.run("Krypto.hashCode('123')")}}),false); // Hash zu anderem Code
+  assert.equal(await pruefe({typ:'start',ende,stufe:'leicht',p1:{...await p1('418',4),geheimtext:c.run("caesar('DER CODE IST EINS ZWEI DREI',4)")}}),false);
+});
+
+test('Tablets übernehmen die älteste gültige Startnachricht', async () => {
+  const c=app(); const ende=Date.now()+600000;
+  c.liste=[{typ:'start',ende:Date.now()-1,stufe:'leicht'},{typ:'start',ende,stufe:'schwer'},{typ:'start',ende:ende+999,stufe:'leicht'}];
+  const erste=await c.run('erstesGueltigesStartsignal(liste)');
+  assert.equal(erste.stufe,'schwer');
+  c.liste=[]; assert.equal(await c.run('erstesGueltigesStartsignal(liste)'),null);
+});
+
+test('Spielleitung erkennt ein fremdes Startsignal vor dem eigenen', async () => {
+  const c=app(); const ende=Date.now()+600000;
+  c.s={spielcode:'ABCDE',endzeit:ende,stufe:'mittel'};
+  c.antwort=[{typ:'start',ende,stufe:'mittel'}]; c.run('Signal.nachrichten = async () => antwort');
+  assert.equal(await c.run('fremdesStartsignal(s)'),false);
+  c.antwort=[{typ:'start',ende:ende+3600000,stufe:'leicht'},{typ:'start',ende,stufe:'mittel'}];
+  assert.equal(await c.run('fremdesStartsignal(s)'),true);
+  c.run("Signal.nachrichten = async () => { throw new Error('offline'); }");
+  assert.equal(await c.run('fremdesStartsignal(s)'),false);
+});
+
+test('Gelöstes Protokoll speichert das Zurücksetzen des Help-Desk-Abzeichens', () => {
+  const c=app(); running(c); noUi(c);
+  c.run('Terminal.stand.tippNeu = true; protokollGeloest(1)');
+  assert.equal(JSON.parse(c.storage.get('systemabsturz-spielstand')).tippNeu,false);
+});
+
+for (const st of ['leicht','mittel','schwer']) {
+  test('Labyrinth ' + st + ': Signaturen 3, 8, 5 liegen auf einem kürzesten Weg mit genau der Energie', async () => {
+    const c=app(); c.st=st;
+    assert.ok(Array.from(c.run('signaturenKuerzesterWeg(st)')).includes('3,8,5'));
+    assert.equal(await c.run("Krypto.pruefe('3,8,5', HASHES.signaturen)"),true);
+  });
+}

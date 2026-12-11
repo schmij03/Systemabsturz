@@ -211,12 +211,11 @@
           <label>Signaturen Protokoll 2 (mit Komma) <input id="gen-signaturen"></label>
           <label>Override-Code Protokoll 3 <input id="gen-p3" inputmode="numeric"></label>
           <label>Erklärung Protokoll 3 <input id="gen-p3info"></label>
-          <label>Verschiebung Protokoll 1 (1 bis 25) <input id="gen-verschiebung" inputmode="numeric" placeholder="4"></label>
           <label>Neue PIN (leer = bisherige) <input id="gen-pin" inputmode="numeric"></label>
         </div>
         <button type="button" id="generator-knopf" class="knopf primaer">Konfiguration erzeugen (PIN)</button>
         <textarea id="generator-ausgabe" class="generator-ausgabe" rows="16" readonly hidden></textarea>
-        <p class="klein">Wenn ihr das Labyrinth ändert, passt ihr es in <code>js/maze.js</code> an und erzeugt hier die neuen Signaturen.</p>
+        <p class="klein">Override-Code und Signaturen müssen zu den Netzwerkplänen (<code>js/netzwerke.js</code>) und Labyrinthen (<code>js/maze.js</code>) passen. Der Generator prüft das und warnt, wenn das Spiel so nicht lösbar wäre. Die Verschiebung für Protokoll 1 legt die Stufe fest.</p>
       </details>
 
       <p class="klein"><a href="index.html">Zur Startseite der Teams</a></p>

@@ -197,3 +197,12 @@ Vor dem Gerätetest `node --test tests/*.test.js` ausführen.
 * Druckseite als erste Seite öffnen: Offline-Dateien müssen über den Service Worker im Projektwurzel geladen werden.
 * Nach vollständigem ersten Online-Laden und Neuladen WLAN deaktivieren: Startseite, Terminal und Druckseiten öffnen; manuellen Start prüfen.
 * Vor dem Einsatz iPad/Safari und Chrome/Edge im Querformat testen, insbesondere Touch-Blockly und Audiowiedergabe. Dossier/Leitfaden weiterhin visuell auf A4 prüfen.
+
+## Regressionen nach der zweiten Prüfung
+
+* Startseite mit einer Endzeit öffnen, die schon vorbei ist (zum Beispiel `index.html?ende=07:00` am Nachmittag). Erwartung: Hinweis «Die Endzeit in diesem Link ist ungültig oder schon vorbei», Anmeldung verlangt den Beitrittscode, kein sofortiges «SYSTEM GELÖSCHT».
+* Spiel freigeben, dann auf der Spielleitung die Stufe ändern oder einen Code für Protokoll 1 übernehmen. Erwartung: Hinweis «Das Spiel läuft bereits …», die Auswahl springt zurück. Nach «Spiel zurücksetzen (PIN)» geht es wieder.
+* Gratis-Tipp abwarten, ohne den Help-Desk zu öffnen, dann das Protokoll lösen und die Seite neu laden. Erwartung: Der Help-Desk blinkt nicht mehr.
+* Tablet über den Link mit `?ende=` und Beitrittscode anmelden, Spiel über das Startsignal starten, Seite neu laden. Erwartung: Countdown gleich wie auf dem Beamer.
+* Technikcheck nach dem ersten Online-Laden ohne WLAN: «Blockly» meldet «im Offline-Speicher».
+* «Konfiguration erzeugen» mit Override-Code 110 oder Signaturen 1,2,3. Erwartung: Warnung «Codes passen nicht» mit den betroffenen Stufen, «Abbrechen» erzeugt nichts.
