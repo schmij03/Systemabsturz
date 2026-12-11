@@ -1,6 +1,6 @@
 # Prüft das Spiel und veröffentlicht es auf Firebase Hosting.
 #   Push auf main     -> Tests, danach Live-Version
-#   Pull Request      -> Tests, danach Vorschau-Adresse (7 Tage gültig)
+#   Pull Request      -> nur Tests
 # Einrichtung: Secret FIREBASE_SERVICE_ACCOUNT mit der JSON-Datei des
 # Dienstkontos anlegen (siehe README). Die Projekt-ID steht in der Datei.
 name: Firebase Hosting
@@ -62,38 +62,3 @@ jobs:
           projectId: ${{ steps.projekt.outputs.id }}
           channelId: live
 
-  vorschau:
-    name: Vorschau veröffentlichen
-    needs: tests
-    # Pull Requests aus Forks erhalten keine Secrets und werden übersprungen
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      checks: write
-      pull-requests: write
-    steps:
-      - name: Projekt-ID aus dem Dienstkonto lesen
-        id: projekt
-        env:
-          KONTO: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$KONTO" ]; then
-            echo "::notice::Secret FIREBASE_SERVICE_ACCOUNT fehlt, es gibt keine Vorschau."
-            exit 0
-          fi
-          id=$(printf '%s' "$KONTO" | jq -r '.project_id // empty')
-          if [ -z "$id" ]; then
-            echo "::error::Im Secret FIREBASE_SERVICE_ACCOUNT steht keine project_id. Ganzen Inhalt der JSON-Datei einfügen."
-            exit 1
-          fi
-          echo "id=$id" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v6
-        if: steps.projekt.outputs.id != ''
-      - uses: FirebaseExtended/action-hosting-deploy@v0
-        if: steps.projekt.outputs.id != ''
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          projectId: ${{ steps.projekt.outputs.id }}
-          expires: 7d
