@@ -755,9 +755,14 @@ const Sprache = (function () {
 
   /** Erstellt einen Vorlese-Knopf. text kann eine Funktion sein (Text oder Liste). */
   function knopf(text, art, beschriftung) {
-    const b = erstelle('button', 'knopf vorlesen-knopf', beschriftung || '🔊 Vorlesen');
+    const b = erstelle('button', 'knopf vorlesen-knopf');
     b.type = 'button';
-    b.setAttribute('aria-label', 'Text vorlesen');
+    const symbol = erstelle('span', 'icon icon-lautsprecher');
+    symbol.setAttribute('aria-hidden', 'true');
+    b.appendChild(symbol);
+    const aufschrift = beschriftung === undefined ? 'Vorlesen' : beschriftung;
+    if (aufschrift) b.appendChild(document.createTextNode(aufschrift));
+    else { b.classList.add('nur-icon'); b.setAttribute('aria-label', 'Text vorlesen'); }
     b.addEventListener('click', function () {
       Ton.entsperren();
       if (spricht) { stopp(); return; }
@@ -1420,7 +1425,7 @@ function initTerminal() {
     const story = $('#protokoll-' + p + ' .story');
     story.insertBefore(Sprache.knopf(function () {
       return ohneZeit(TEXTE.protokolle[p].story) + (TEXTE.protokolle[p].hinweis ? ' Hinweis: ' + TEXTE.protokolle[p].hinweis : '');
-    }, 'normal', '🔊'), story.firstChild);
+    }, 'normal', ''), story.firstChild);
   });
   $('#helpdesk-vorlesen').appendChild(Sprache.knopf(function () {
     const s = Terminal.stand;
@@ -1428,7 +1433,7 @@ function initTerminal() {
     const frei = tippsFuer(p).slice(0, s.tippStufe[p]);
     if (!frei.length) return 'Noch kein Tipp freigeschaltet. Ihr habt ' + (JOKER_ANZAHL - s.jokerEingeloest) + ' Joker.';
     return frei.map(function (t, i) { return 'Tipp ' + (i + 1) + ': ' + t; });
-  }, 'normal', '🔊 Tipps vorlesen'));
+  }, 'normal', 'Tipps vorlesen'));
   aktualisiereKopf();
   aktualisiereTabs();
   zeigeTab(aktuellesProtokoll());
@@ -1687,7 +1692,7 @@ function aktualisiereTabs() {
     const frei = p === 1 || g[p - 1];
     t.disabled = !frei;
     t.classList.toggle('geloest', !!g[p]);
-    t.querySelector('.tab-status').textContent = g[p] ? '✔' : (frei ? '▶' : '🔒');
+    t.querySelector('.tab-status').className = 'tab-status icon icon-' + (g[p] ? 'haken' : (frei ? 'play' : 'schloss'));
     t.setAttribute('aria-label', TEXTE.protokolle[p].titel + (g[p] ? ', gelöst' : (frei ? '' : ', gesperrt')));
   });
 }
@@ -2113,7 +2118,7 @@ function initSpielleitung() {
   $('#szene-vorlesen').appendChild(Sprache.knopf(function () {
     const sz = TEXTE.szenen[Leitung.szeneName] || {};
     return sz.titel ? sz.titel + '. ' + ohneZeit(sz.text) : $('#szene-titel').textContent + '. ' + $('#szene-text').textContent;
-  }, 'normal', '🔊 Story vorlesen'));
+  }, 'normal', 'Story vorlesen'));
   if (!Sprache.verfuegbar) $('#auto-vorlesen-zeile').hidden = true;
 
   // Reiter und Kopfleiste

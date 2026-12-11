@@ -60,10 +60,7 @@ Hinweis: Damit die Seite auf GitHub Pages erscheint, muss der Spielstand im Bran
 
 ## Veröffentlichen über Firebase Hosting (automatisch)
 
-Zusätzlich zu GitHub Pages kann das Spiel automatisch auf Firebase Hosting erscheinen. Der Workflow `.github/workflows/firebase-hosting.yml` führt bei jedem Push und Pull Request die automatischen Prüfungen aus. Danach veröffentlicht er:
-
-* bei einem Push auf `main` die **Live-Version** unter `https://PROJEKT-ID.web.app/` (die Adresse zeigt Firebase unter **Hosting** an),
-* bei einem Pull Request eine **Vorschau** mit eigener Adresse (7 Tage gültig). Die Adresse erscheint als Kommentar im Pull Request.
+Zusätzlich zu GitHub Pages kann das Spiel automatisch auf Firebase Hosting erscheinen. Der Workflow `.github/workflows/firebase-hosting.yml` führt bei jedem Push und Pull Request die automatischen Prüfungen aus. Bei einem Push auf `main` veröffentlicht er danach die **Live-Version** unter `https://PROJEKT-ID.web.app/` (die Adresse zeigt Firebase unter **Hosting** an). Pull Requests werden nur geprüft, nicht veröffentlicht.
 
 Hochgeladen werden nur die Dateien des Spiels. `tests/`, `werkzeuge/`, `README.md`, `TESTPLAN.md` und versteckte Dateien bleiben weg (Liste `ignore` in `firebase.json`). Seiten, Skripte und Stilvorlagen werden ohne Zwischenspeicher im Browser ausgeliefert, damit Änderungen sofort ankommen. Offline läuft das Spiel weiterhin über den Service Worker.
 
@@ -74,7 +71,7 @@ Einmalig einrichten:
 3. Im GitHub-Repository **Settings > Secrets and variables > Actions** öffnen und im Reiter **Secrets** mit **New repository secret** das Secret `FIREBASE_SERVICE_ACCOUNT` anlegen. Als Wert den ganzen Inhalt der JSON-Datei einfügen.
 4. Unter **Actions** den Workflow «Firebase Hosting» mit **Run workflow** auf `main` starten oder einfach auf `main` pushen.
 
-Solange das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt, laufen nur die Prüfungen, veröffentlicht wird nichts. Pull Requests aus Forks erhalten keine Secrets und bekommen deshalb keine Vorschau.
+Solange das Secret `FIREBASE_SERVICE_ACCOUNT` fehlt, laufen nur die Prüfungen, veröffentlicht wird nichts.
 
 Von Hand veröffentlichen geht mit der [Firebase-CLI](https://firebase.google.com/docs/cli): `firebase deploy --only hosting --project PROJEKT-ID`.
 

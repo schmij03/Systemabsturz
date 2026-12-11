@@ -407,8 +407,14 @@ const Algorithmen = (function () {
 
   function setzeKnoepfe() {
     const laeuft = modus === 'auto';
-    document.getElementById('algo-start').textContent = laeuft ? '⏸ Pause' : '▶ Programm starten';
-    document.getElementById('algo-start').classList.toggle('laeuft', laeuft);
+    const knopf = document.getElementById('algo-start');
+    const symbol = document.createElement('span');
+    symbol.className = 'icon icon-' + (laeuft ? 'pause' : 'play');
+    symbol.setAttribute('aria-hidden', 'true');
+    knopf.textContent = '';
+    knopf.appendChild(symbol);
+    knopf.appendChild(document.createTextNode(laeuft ? 'Pause' : 'Programm starten'));
+    knopf.classList.toggle('laeuft', laeuft);
     document.getElementById('blockly-sperre').hidden = !laeuft;
   }
 

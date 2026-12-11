@@ -35,9 +35,9 @@
 
   <!-- Protokoll-Auswahl -->
   <nav class="tabs" role="tablist" aria-label="Sicherheitsprotokolle">
-    <button type="button" class="tab" role="tab" data-protokoll="1"><span class="tab-status"></span> 1 Kryptografie</button>
-    <button type="button" class="tab" role="tab" data-protokoll="2"><span class="tab-status"></span> 2 Algorithmen</button>
-    <button type="button" class="tab" role="tab" data-protokoll="3"><span class="tab-status"></span> 3 Netzwerke</button>
+    <button type="button" class="tab" role="tab" data-protokoll="1"><span class="tab-status" aria-hidden="true"></span> 1 Kryptografie</button>
+    <button type="button" class="tab" role="tab" data-protokoll="2"><span class="tab-status" aria-hidden="true"></span> 2 Algorithmen</button>
+    <button type="button" class="tab" role="tab" data-protokoll="3"><span class="tab-status" aria-hidden="true"></span> 3 Netzwerke</button>
   </nav>
 
   <main class="inhalt">
@@ -90,7 +90,7 @@
           <div class="svg-box"><svg id="labyrinth" xmlns="http://www.w3.org/2000/svg"></svg></div>
           <p class="p2-hinweis">Rechts und links aus Sicht von ANTI-V (oranger Pfeil = Blickrichtung). Jedes Feld kostet 1 Energie.</p>
           <div class="algo-knoepfe">
-            <button type="button" id="algo-start" class="knopf primaer">▶ Programm starten</button>
+            <button type="button" id="algo-start" class="knopf primaer"><span class="icon icon-play" aria-hidden="true"></span>Programm starten</button>
             <button type="button" id="algo-schritt" class="knopf">Schritt für Schritt</button>
             <button type="button" id="algo-reset" class="knopf">Zurück zum Start</button>
           </div>
