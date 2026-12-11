@@ -1,0 +1,65 @@
+# Prüft das Spiel und veröffentlicht es auf Firebase Hosting.
+#   Push auf main     -> Tests, danach Live-Version
+#   Pull Request      -> Tests, danach Vorschau-Adresse (7 Tage gültig)
+# Einrichtung: Secret FIREBASE_SERVICE_ACCOUNT und Variable
+# FIREBASE_PROJECT_ID im Repository anlegen (siehe README).
+name: Firebase Hosting
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firebase-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Automatische Prüfungen
+        run: node --test tests/*.test.js
+      - name: Netzwerkpläne prüfen
+        run: node werkzeuge/netzwerke_pruefen.js
+
+  live:
+    name: Live-Version veröffentlichen
+    needs: tests
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.FIREBASE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          channelId: live
+
+  vorschau:
+    name: Vorschau veröffentlichen
+    needs: tests
+    # Pull Requests aus Forks erhalten keine Secrets und werden übersprungen
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && vars.FIREBASE_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.FIREBASE_PROJECT_ID }}
+          expires: 7d
