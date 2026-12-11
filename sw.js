@@ -9,7 +9,7 @@
    ===================================================================== */
 
 const CACHE_PRAEFIX = 'systemabsturz:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PRAEFIX + 'v47';
+const CACHE_NAME = CACHE_PRAEFIX + 'v48';
 
 const DATEIEN = [
   './',

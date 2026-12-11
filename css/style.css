@@ -769,14 +769,20 @@ body[data-phase="beendet"] .phase-chip strong { color: var(--text-schwach); }
 @media (max-width: 760px) { .druck-kacheln { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 480px) { .druck-kacheln { grid-template-columns: 1fr; } }
 .druck-kachel {
-  display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; min-height: 96px;
-  background: var(--flaeche-hell); border: 1px solid var(--rand); border-radius: var(--radius);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px; min-height: 112px;
+  background: #18301f; border: 1px solid #2f6b45; border-radius: var(--radius);
   color: var(--text); text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-.druck-kachel:hover, .druck-kachel:focus-visible { border-color: var(--gruen); color: #fff; }
-.druck-kachel strong { font-size: var(--fs-m); }
-.kachel-icon { width: 24px; height: 24px; margin-bottom: 4px; color: var(--gruen); }
-.dossier-kachel .kachel-icon { color: var(--gruen-hell); }
+.druck-kachel:hover, .druck-kachel:focus-visible { background: #1f3d29; border-color: var(--gruen-hell); }
+.druck-kachel strong { font-size: var(--fs-l); color: #f0fff5; }
+.druck-kachel .klein { color: #a9d4b6; }
+.kachel-symbol {
+  display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px;
+  border-radius: 8px; background: var(--gruen-dunkel); color: var(--gruen-hell);
+}
+.kachel-icon { width: 24px; height: 24px; }
+.dossier-kachel .kachel-symbol { background: var(--gruen); color: #04140a; }
 
 .weiter-zeile { display: flex; justify-content: flex-end; margin-top: 6px; }
 
@@ -924,7 +930,7 @@ html.info-offen, html.info-offen body { overflow: hidden; }
   html.info-druck .info-hinweis { font-size: 9.5pt; }
 }
 @page { size: A4; margin: 15mm; }
-.dossier-kachel { border-color: var(--gruen); background: rgba(61, 220, 132, 0.08); }
+.dossier-kachel { border: 2px solid var(--gruen); padding: 15px; }
 .dossier-kachel strong { color: var(--gruen-hell); }
 
 /* ===================== Technikcheck ===================== */
