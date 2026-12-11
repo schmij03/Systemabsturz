@@ -42,6 +42,7 @@ Grundlage ist der Lehrplan 21 Kanton Luzern, Modullehrplan Medien und Informatik
 | `js/unterrichtsinfo.js` | Fenster «Einsatz im Unterricht» in der Spielleitung: Lehrplanbezüge, Einsatzideen, Differenzierung (Texte oben in der Datei) |
 | `druck/` | Druckmaterial: komplettes Teamset (`teamset.html`) und Einzelblätter, Inhalt in `seiten.js`, Gestaltung in `druck.css` |
 | `sw.js` | Service Worker: speichert alles für den Offline-Betrieb |
+| `firebase.json`, `.github/workflows/` | Firebase Hosting und automatische Veröffentlichung mit GitHub Actions (siehe unten) |
 | `TESTPLAN.md` | Kurzer Testplan vor dem Einsatz |
 
 ## Veröffentlichen über GitHub Pages
@@ -56,6 +57,31 @@ Grundlage ist der Lehrplan 21 Kanton Luzern, Modullehrplan Medien und Informatik
 Die Startseite für die Teams ist dann `https://BENUTZERNAME.github.io/REPOSITORY/index.html`, die Beamer-Ansicht `.../spielleitung.html`.
 
 Hinweis: Damit die Seite auf GitHub Pages erscheint, muss der Spielstand im Branch `main` liegen. Wird auf einem anderen Branch entwickelt, diesen zuerst in `main` mergen.
+
+## Veröffentlichen über Firebase Hosting (automatisch)
+
+Zusätzlich zu GitHub Pages kann das Spiel automatisch auf Firebase Hosting erscheinen. Der Workflow `.github/workflows/firebase-hosting.yml` führt bei jedem Push und Pull Request die automatischen Prüfungen aus. Danach veröffentlicht er:
+
+* bei einem Push auf `main` die **Live-Version** unter `https://PROJEKT-ID.web.app/`,
+* bei einem Pull Request eine **Vorschau** mit eigener Adresse (7 Tage gültig). Die Adresse erscheint als Kommentar im Pull Request.
+
+Hochgeladen werden nur die Dateien des Spiels. `tests/`, `werkzeuge/`, `README.md`, `TESTPLAN.md` und versteckte Dateien bleiben weg (Liste `ignore` in `firebase.json`). Seiten, Skripte und Stilvorlagen werden ohne Zwischenspeicher im Browser ausgeliefert, damit Änderungen sofort ankommen. Offline läuft das Spiel weiterhin über den Service Worker.
+
+Einmalig einrichten:
+
+1. In der [Firebase-Konsole](https://console.firebase.google.com/) ein Projekt anlegen (Google Analytics braucht es nicht) und links **Hosting** öffnen und die Einrichtung starten. Die Schritte zur Firebase-CLI können übersprungen werden.
+2. Die **Projekt-ID** notieren (Zahnrad > **Projekteinstellungen**, zum Beispiel `systemabsturz-12345`).
+3. Unter **Projekteinstellungen > Dienstkonten** auf **Neuen privaten Schlüssel generieren** klicken. Es wird eine JSON-Datei heruntergeladen. Sie ist ein Passwort für das ganze Firebase-Projekt: nie ins Repository legen und nach Schritt 4 löschen.
+4. Im GitHub-Repository **Settings > Secrets and variables > Actions** öffnen:
+   * im Reiter **Secrets** mit **New repository secret** das Secret `FIREBASE_SERVICE_ACCOUNT` anlegen und den ganzen Inhalt der JSON-Datei einfügen,
+   * im Reiter **Variables** mit **New repository variable** die Variable `FIREBASE_PROJECT_ID` mit der Projekt-ID anlegen.
+5. Unter **Actions** den Workflow «Firebase Hosting» mit **Run workflow** auf `main` starten oder einfach auf `main` pushen.
+
+Solange die Variable `FIREBASE_PROJECT_ID` fehlt, laufen nur die Prüfungen, veröffentlicht wird nichts. Pull Requests aus Forks erhalten keine Secrets und bekommen deshalb keine Vorschau.
+
+Von Hand veröffentlichen geht mit der [Firebase-CLI](https://firebase.google.com/docs/cli): `firebase deploy --only hosting --project PROJEKT-ID`.
+
+Hinweis: Die vorbereiteten Teamsets in `material/` nennen als Adresse des Terminals GitHub Pages. Die Druckseiten unter `druck/` setzen dagegen die Adresse ein, unter der sie geöffnet werden. Wer nur Firebase nutzt, druckt das Teamset darum über die Spielleitung.
 
 ## Vor dem ersten Einsatz
 
