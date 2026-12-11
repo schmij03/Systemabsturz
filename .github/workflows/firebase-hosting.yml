@@ -23,8 +23,8 @@ jobs:
     name: Tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Automatische Prüfungen
@@ -53,7 +53,7 @@ jobs:
             exit 1
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: steps.projekt.outputs.id != ''
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: steps.projekt.outputs.id != ''
@@ -88,7 +88,7 @@ jobs:
             exit 1
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: steps.projekt.outputs.id != ''
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: steps.projekt.outputs.id != ''
